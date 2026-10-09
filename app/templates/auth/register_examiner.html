@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_field %}
+{% block title %}Examiner Registration{% endblock %}
+{% block content %}
+<div class="auth-card auth-card-wide mx-auto">
+  <div class="card shadow-sm">
+    <div class="card-body p-4">
+      <h1 class="h4 mb-1 text-center">Examiner Registration</h1>
+      <p class="text-muted text-center small mb-4">Your account requires admin approval before dashboard access.</p>
+      <form method="post">
+        {{ form.hidden_tag() }}
+        {{ render_field(form.name) }}
+        {{ render_field(form.email, placeholder="name@iitm.ac.in") }}
+        <div class="row">
+          <div class="col-md-6">{{ render_field(form.contact) }}</div>
+          <div class="col-md-6">{{ render_field(form.department) }}</div>
+        </div>
+        {{ render_field(form.designation, placeholder="e.g. Assistant Professor") }}
+        <div class="row">
+          <div class="col-md-6">{{ render_field(form.password) }}</div>
+          <div class="col-md-6">{{ render_field(form.confirm) }}</div>
+        </div>
+        {{ form.submit(class_="btn btn-primary w-100") }}
+      </form>
+      <hr>
+      <p class="small text-center mb-0">Already registered? <a href="{{ url_for('auth.login') }}">Login</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

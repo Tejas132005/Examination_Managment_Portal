@@ -1,4 +1,4 @@
-from flask import Flask
+from flask import Flask, render_template
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
@@ -21,17 +21,29 @@ def create_app(config_class=Config):
     login_manager.init_app(app)
     csrf.init_app(app)
 
-    # Register blueprints as you build them
-    # from .blueprints.auth import bp as auth_bp;         app.register_blueprint(auth_bp)
-    # from .blueprints.admin import bp as admin_bp;       app.register_blueprint(admin_bp, url_prefix="/admin")
-    # from .blueprints.examiner import bp as examiner_bp; app.register_blueprint(examiner_bp, url_prefix="/examiner")
-    # from .blueprints.student import bp as student_bp;   app.register_blueprint(student_bp, url_prefix="/student")
-    # from .blueprints.api import bp as api_bp;           app.register_blueprint(api_bp, url_prefix="/api")
+    from .blueprints.auth import bp as auth_bp
+    from .blueprints.admin import bp as admin_bp
+    from .blueprints.examiner import bp as examiner_bp
+    from .blueprints.student import bp as student_bp
+
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(admin_bp, url_prefix="/admin")
+    app.register_blueprint(examiner_bp, url_prefix="/examiner")
+    app.register_blueprint(student_bp, url_prefix="/student")
+    # from .blueprints.api import bp as api_bp; app.register_blueprint(api_bp, url_prefix="/api")
+
+    @app.errorhandler(403)
+    def forbidden(_):
+        return render_template("errors/403.html"), 403
+
+    @app.errorhandler(404)
+    def not_found(_):
+        return render_template("errors/404.html"), 404
 
     with app.app_context():
-        from . import models  # noqa: F401  (register tables)
+        from . import models  # noqa: F401
         from .seed import seed_admin
-        db.create_all()       # DB created programmatically
+        db.create_all()
         seed_admin()
 
     return app

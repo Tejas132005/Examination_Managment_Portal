@@ -1,0 +1,25 @@
+{% macro flash_messages() %}
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, msg in messages %}
+      <div class="alert alert-{{ 'secondary' if category == 'message' else category }}" role="alert">{{ msg }}</div>
+    {% endfor %}
+  {% endwith %}
+{% endmacro %}
+
+{% macro render_field(field, placeholder="") %}
+  {% if field.type == "BooleanField" %}
+    <div class="form-check mb-3">
+      {{ field(class_="form-check-input") }}
+      {{ field.label(class_="form-check-label") }}
+    </div>
+  {% else %}
+    <div class="mb-3">
+      {{ field.label(class_="form-label") }}
+      {{ field(class_="form-control" ~ (" is-invalid" if field.errors else ""), placeholder=placeholder, **kwargs) }}
+      {% for error in field.errors %}
+        <div class="invalid-feedback">{{ error }}</div>
+      {% endfor %}
+      {% if field.description %}<div class="form-text">{{ field.description }}</div>{% endif %}
+    </div>
+  {% endif %}
+{% endmacro %}
