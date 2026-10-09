@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_field %}
+{% block title %}Add Examiner{% endblock %}
+{% block content %}
+<div class="auth-card-wide mx-auto">
+  <div class="card shadow-sm">
+    <div class="card-body p-4">
+      <h1 class="h4 mb-1">Add Examiner</h1>
+      <p class="text-muted small mb-4">Examiners added by the admin are approved immediately.</p>
+      <form method="post">
+        {{ form.hidden_tag() }}
+        {{ render_field(form.name) }}
+        {{ render_field(form.email, placeholder="name@iitm.ac.in") }}
+        <div class="row">
+          <div class="col-md-6">{{ render_field(form.contact) }}</div>
+          <div class="col-md-6">{{ render_field(form.department) }}</div>
+        </div>
+        {{ render_field(form.designation) }}
+        <div class="row">
+          <div class="col-md-6">{{ render_field(form.password) }}</div>
+          <div class="col-md-6">{{ render_field(form.confirm) }}</div>
+        </div>
+        <div class="d-flex gap-2">
+          {{ form.submit(class_="btn btn-primary") }}
+          <a href="{{ url_for('admin.examiners') }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

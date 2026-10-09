@@ -8,24 +8,24 @@
   <link href="{{ url_for('static', filename='css/custom.css') }}" rel="stylesheet">
 </head>
 <body class="d-flex flex-column min-vh-100 bg-light">
-{% from "_macros.html" import flash_messages %}
+{% from "_macros.html" import flash_messages, logout_button %}
 
 <nav class="navbar navbar-expand navbar-dark bg-primary shadow-sm">
-  <div class="container">
+  <div class="container flex-wrap">
     <a class="navbar-brand fw-semibold" href="{{ url_for('auth.index') }}">EMP</a>
 
-    <ul class="navbar-nav me-auto">
+    <ul class="navbar-nav me-auto flex-wrap">
+      {% if current_user.is_authenticated and current_user.is_admin %}
+        {% include "admin/_nav.html" %}
+      {% endif %}
       {% block nav_links %}{% endblock %}
     </ul>
 
     <div class="d-flex align-items-center gap-2">
       {% if current_user.is_authenticated %}
-        <span class="text-white small d-none d-md-inline">{{ current_user.name }}</span>
+        <span class="text-white small">{{ current_user.name }}</span>
         <span class="badge text-bg-light text-uppercase">{{ current_user.role }}</span>
-        <form method="post" action="{{ url_for('auth.logout') }}" class="m-0">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="btn btn-sm btn-outline-light">Logout</button>
-        </form>
+        {{ logout_button("btn-light") }}
       {% else %}
         <a class="btn btn-sm btn-outline-light" href="{{ url_for('auth.login') }}">Login</a>
       {% endif %}

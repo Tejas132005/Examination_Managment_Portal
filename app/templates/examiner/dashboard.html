@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "_macros.html" import logout_button %}
+{% block title %}Examiner Dashboard{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Examiner Dashboard</h1>
+  {{ logout_button() }}
+</div>
+<p class="text-muted">Welcome, {{ current_user.name }}.</p>
+{% endblock %}

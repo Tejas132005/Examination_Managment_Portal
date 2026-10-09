@@ -23,3 +23,55 @@
     </div>
   {% endif %}
 {% endmacro %}
+
+
+{% macro status_badge(status) %}
+  {% set colors = {
+    "Active": "success", "Inactive": "secondary",
+    "Pending": "warning", "Approved": "success", "Deactivated": "danger",
+    "Draft": "secondary", "Slot Creation": "info", "Booking Open": "primary",
+    "Closed": "dark", "Completed": "success",
+    "Available": "success", "Full": "warning", "Cancelled": "danger", "Booked": "primary"
+  } %}
+  <span class="badge text-bg-{{ colors.get(status, 'secondary') }}">{{ status }}</span>
+{% endmacro %}
+
+{% macro post_button(action, label, cls="btn-outline-primary") %}
+  <form method="post" action="{{ action }}" class="d-inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <button class="btn btn-sm {{ cls }}">{{ label }}</button>
+  </form>
+{% endmacro %}
+
+{% macro render_pagination(page, endpoint) %}
+  {% if page.pages > 1 %}
+  <nav>
+    <ul class="pagination pagination-sm justify-content-center mb-0">
+      <li class="page-item {{ 'disabled' if not page.has_prev }}">
+        <a class="page-link" href="{{ url_for(endpoint, page=page.prev_num, **kwargs) if page.has_prev else '#' }}">&laquo;</a>
+      </li>
+      {% for p in page.iter_pages() %}
+        {% if p %}
+          <li class="page-item {{ 'active' if p == page.page }}">
+            <a class="page-link" href="{{ url_for(endpoint, page=p, **kwargs) }}">{{ p }}</a>
+          </li>
+        {% else %}
+          <li class="page-item disabled"><span class="page-link">…</span></li>
+        {% endif %}
+      {% endfor %}
+      <li class="page-item {{ 'disabled' if not page.has_next }}">
+        <a class="page-link" href="{{ url_for(endpoint, page=page.next_num, **kwargs) if page.has_next else '#' }}">&raquo;</a>
+      </li>
+    </ul>
+  </nav>
+  {% endif %}
+{% endmacro %}
+
+
+{% macro logout_button(cls="btn-outline-danger") %}
+  <form method="post" action="{{ url_for('auth.logout') }}" class="d-inline m-0">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-sm {{ cls }}">Logout</button>
+  </form>
+{% endmacro %}
