@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, post_button with context %}
+{% block title %}{{ exam.name }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <a href="{{ url_for('admin.exams') }}" class="small">&larr; All examinations</a>
+    <h1 class="h3 mb-1">{{ exam.name }}</h1>
+    <div class="text-muted">
+      {{ exam.course.code }} — {{ exam.course.name }} · {{ exam.exam_type }}
+      · {{ status_badge(exam.status) }}
+      {% if exam.is_deleted %}<span class="badge text-bg-dark">Archived</span>{% endif %}
+      {% if exam.results_published %}<span class="badge text-bg-success">Results Published</span>{% endif %}
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if exam.is_deleted %}
+      {{ post_button(url_for('admin.exam_restore', exam_id=exam.id), "Restore", "btn-outline-success") }}
+    {% else %}
+      {% if exam.status != "Completed" %}
+        <a href="{{ url_for('admin.exam_edit', exam_id=exam.id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
+      {% endif %}
+      {{ post_button(url_for('admin.exam_delete', exam_id=exam.id), "Delete", "btn-outline-danger") }}
+    {% endif %}
+  </div>
+</div>
+
+<!-- Status controls -->
+<div class="card shadow-sm mb-4">
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="fw-semibold me-2">Controls:</span>
+      {% for key, label, cls in actions %}
+        {{ post_button(url_for('admin.exam_status', exam_id=exam.id, action=key), label, cls) }}
+      {% else %}
+        <span class="text-muted small">No status actions available.</span>
+      {% endfor %}
+      {% if exam.status in ("Closed", "Completed") and not exam.is_deleted %}
+        {{ post_button(url_for('admin.exam_toggle_results', exam_id=exam.id),
+                       "Unpublish Results" if exam.results_published else "Publish Results",
+                       "btn-outline-success") }}
+      {% endif %}
+    </div>
+    <div class="small text-muted mt-2">
+      Slot creation window live: <strong>{{ "Yes" if exam.slot_creation_active() else "No" }}</strong>
+      · Booking window live: <strong>{{ "Yes" if exam.booking_active() else "No" }}</strong>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Info -->
+  <div class="col-lg-5">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">Details & Timeline</div>
+      <div class="card-body">
+        <dl class="row small mb-0">
+          <dt class="col-6">Duration</dt><dd class="col-6">{{ exam.duration_minutes }} min</dd>
+          <dt class="col-6">Maximum Marks</dt><dd class="col-6">{{ exam.max_marks }}</dd>
+          <dt class="col-6">Slot Creation</dt><dd class="col-6">{{ exam.slot_creation_start.strftime('%d %b %Y') }} – {{ exam.slot_creation_end.strftime('%d %b %Y') }}</dd>
+          <dt class="col-6">Booking</dt><dd class="col-6">{{ exam.booking_start.strftime('%d %b %Y') }} – {{ exam.booking_end.strftime('%d %b %Y') }}</dd>
+          <dt class="col-6">Active Slots</dt><dd class="col-6">{{ slot_count }}</dd>
+          <dt class="col-6">Active Bookings</dt><dd class="col-6">{{ booking_count }}</dd>
+        </dl>
+        {% if exam.description %}<hr><p class="small mb-0">{{ exam.description }}</p>{% endif %}
+      </div>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="card-header bg-white fw-semibold">Assigned Examiners ({{ exam.examiners|length }})</div>
+      <ul class="list-group list-group-flush">
+        {% for p in exam.examiners %}
+          <li class="list-group-item d-flex justify-content-between align-items-center small">
+            <span>{{ p.user.name }} <span class="text-muted">· {{ p.department }}</span></span>
+            {{ status_badge(p.status) }}
+          </li>
+        {% else %}
+          <li class="list-group-item text-muted small">No examiners assigned. Use Edit to assign.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <!-- Rubrics -->
+  <div class="col-lg-7">
+    <div class="card shadow-sm">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Rubric
+          <span class="badge {{ 'text-bg-success' if rubric_total == exam.max_marks else 'text-bg-warning' }}">
+            {{ rubric_total }} / {{ exam.max_marks }} marks
+          </span>
+        </span>
+        {% if not rubrics_locked and not exam.is_deleted and exam.status != "Completed" %}
+          <a href="{{ url_for('admin.rubric_new', exam_id=exam.id) }}" class="btn btn-sm btn-primary">+ Add Criterion</a>
+        {% endif %}
+      </div>
+      {% if rubrics_locked %}
+        <div class="alert alert-info small m-3 mb-0">Rubric is locked because evaluations already exist.</div>
+      {% endif %}
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead class="table-light"><tr><th>Criterion</th><th>Max</th><th>Weightage</th><th></th></tr></thead>
+          <tbody>
+          {% for r in exam.rubrics %}
+            <tr>
+              <td>{{ r.criterion_name }}{% if r.description %}<div class="small text-muted">{{ r.description }}</div>{% endif %}</td>
+              <td>{{ r.max_marks }}</td>
+              <td>{{ r.weightage }}%</td>
+              <td class="text-end text-nowrap">
+                {% if not rubrics_locked and not exam.is_deleted and exam.status != "Completed" %}
+                  <a href="{{ url_for('admin.rubric_edit', rubric_id=r.id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
+                  {{ post_button(url_for('admin.rubric_delete', rubric_id=r.id), "Delete", "btn-outline-danger") }}
+                {% endif %}
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4" class="text-center text-muted py-4">No criteria yet.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

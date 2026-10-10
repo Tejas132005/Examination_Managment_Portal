@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_field %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="mx-auto" style="max-width: 820px;">
+    <div class="card shadow-sm">
+        <div class="card-body p-4">
+            <h1 class="h4 mb-4">{{ title }}</h1>
+            <form method="post">
+                {{ form.hidden_tag() }}
+
+                <h2 class="h6 text-uppercase text-muted">Details</h2>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            {{ form.course_id.label(class_="form-label") }}
+                            {{ form.course_id(class_="form-select" ~ (" is-invalid" if form.course_id.errors else ""))
+                            }}
+                            {% for e in form.course_id.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            {{ form.exam_type.label(class_="form-label") }}
+                            {{ form.exam_type(class_="form-select") }}
+                        </div>
+                    </div>
+                </div>
+                {{ render_field(form.name, placeholder="e.g. End-term Viva") }}
+                {{ render_field(form.description, rows=3) }}
+                <div class="row">
+                    <div class="col-md-6">{{ render_field(form.duration_minutes, min=5, max=600) }}</div>
+                    <div class="col-md-6">{{ render_field(form.max_marks, min=1, max=1000) }}</div>
+                </div>
+
+                <h2 class="h6 text-uppercase text-muted mt-3">Timeline</h2>
+                <div class="row">
+                    <div class="col-md-6">{{ render_field(form.slot_creation_start) }}</div>
+                    <div class="col-md-6">{{ render_field(form.slot_creation_end) }}</div>
+                    <div class="col-md-6">{{ render_field(form.booking_start) }}</div>
+                    <div class="col-md-6">{{ render_field(form.booking_end) }}</div>
+                </div>
+
+                <h2 class="h6 text-uppercase text-muted mt-3">Assigned Examiners</h2>
+                <div class="border rounded p-3 mb-3" style="max-height: 220px; overflow-y: auto;">
+                    {% for sub in form.examiner_ids %}
+                    <div class="form-check">
+                        {{ sub(class_="form-check-input") }}
+                        {{ sub.label(class_="form-check-label") }}
+                    </div>
+                    {% else %}
+                    <p class="text-muted small mb-0">No approved examiners yet. Approve or add examiners first.</p>
+                    {% endfor %}
+                </div>
+                {% for e in form.examiner_ids.errors %}<div class="text-danger small mb-2">{{ e }}</div>{% endfor %}
+
+                <div class="d-flex gap-2">
+                    {{ form.submit(class_="btn btn-primary") }}
+                    <a href="{{ url_for('admin.exam_detail', exam_id=exam.id) if exam else url_for('admin.exams') }}"
+                        class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
