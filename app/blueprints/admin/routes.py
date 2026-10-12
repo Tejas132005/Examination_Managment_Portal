@@ -523,3 +523,40 @@ def rubric_delete(rubric_id):
     db.session.commit()
     flash("Criterion removed.", "success")
     return redirect(url_for("admin.exam_detail", exam_id=exam.id))
+
+# ───────────────────────── Slots (view all) ─────────────────────────
+@bp.route("/slots")
+def slots():
+    exam_id = request.args.get("exam_id", type=int)
+    examiner_id = request.args.get("examiner_id", type=int)
+    status = request.args.get("status", "")
+    when = request.args.get("when", "all")
+    today = date.today()
+
+    query = ExamSlot.query
+    if exam_id:
+        query = query.filter(ExamSlot.exam_id == exam_id)
+    if examiner_id:
+        query = query.filter(ExamSlot.examiner_id == examiner_id)
+    if status in ExamSlot.STATUSES:
+        query = query.filter(ExamSlot.status == status)
+    if when == "upcoming":
+        query = query.filter(ExamSlot.date >= today).order_by(ExamSlot.date, ExamSlot.start_time)
+    elif when == "past":
+        query = query.filter(ExamSlot.date < today).order_by(ExamSlot.date.desc(), ExamSlot.start_time.desc())
+    else:
+        query = query.order_by(ExamSlot.date.desc(), ExamSlot.start_time)
+
+    page = query.paginate(per_page=PER_PAGE, error_out=False)
+    exams_all = Exam.query.order_by(Exam.name).all()
+    examiners_all = ExaminerProfile.query.join(ExaminerProfile.user).order_by(User.name).all()
+    return render_template("admin/slots.html", page=page, exam_id=exam_id, examiner_id=examiner_id,
+                           status=status, when=when, statuses=ExamSlot.STATUSES,
+                           exams=exams_all, examiners=examiners_all)
+
+
+@bp.route("/slots/<int:slot_id>")
+def slot_detail(slot_id):
+    slot = db.get_or_404(ExamSlot, slot_id)
+    bookings = sorted(slot.bookings, key=lambda b: (b.status == "Cancelled", b.student.user.name))
+    return render_template("admin/slot_detail.html", slot=slot, bookings=bookings)

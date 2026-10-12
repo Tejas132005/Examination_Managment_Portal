@@ -1,10 +1,87 @@
 {% extends "base.html" %}
-{% from "_macros.html" import logout_button %}
+{% from "_macros.html" import status_badge, logout_button %}
 {% block title %}Examiner Dashboard{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h1 class="h3 mb-0">Examiner Dashboard</h1>
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h1 class="h3 mb-0">Examiner Dashboard</h1>
+    <div class="text-muted small">{{ current_user.name }} · {{ current_user.examiner_profile.department }} · {{ current_user.examiner_profile.display_id }}</div>
+  </div>
   {{ logout_button() }}
 </div>
-<p class="text-muted">Welcome, {{ current_user.name }}.</p>
+
+{% set cards = [
+  ("Assigned Examinations", stats.assigned, url_for('examiner.exams')),
+  ("Slots Created", stats.slots, url_for('examiner.slots', when='all')),
+  ("Students Booked", stats.booked, url_for('examiner.booked_students')),
+  ("Pending Evaluations", stats.pending, url_for('examiner.booked_students', status='Booked')),
+] %}
+<div class="row g-3 mb-4">
+  {% for label, value, link in cards %}
+  <div class="col-6 col-md-3">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <div class="text-muted small">{{ label }}</div>
+        <div class="fs-3 fw-semibold">{{ value }}</div>
+        <a href="{{ link }}" class="stretched-link small">View</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if open_exams %}
+<div class="alert alert-info">
+  <strong>Slot creation is open</strong> for:
+  {% for e in open_exams %}
+    <a href="{{ url_for('examiner.slot_new', exam_id=e.id) }}" class="alert-link">{{ e.name }}</a>
+    (until {{ e.slot_creation_end.strftime('%d %b') }}){{ "," if not loop.last }}
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Upcoming Slots</span>
+        <a href="{{ url_for('examiner.slots') }}" class="small">All slots</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light"><tr><th>Date</th><th>Time</th><th>Exam</th><th>Booked</th><th></th></tr></thead>
+          <tbody>
+          {% for s in upcoming %}
+            <tr>
+              <td>{{ s.date.strftime('%d %b %Y') }}</td>
+              <td>{{ s.start_time.strftime('%H:%M') }}–{{ s.end_time.strftime('%H:%M') }}</td>
+              <td>{{ s.exam.name }}</td>
+              <td>{{ s.capacity - s.available_seats }}/{{ s.capacity }}</td>
+              <td class="text-end"><a href="{{ url_for('examiner.slot_students', slot_id=s.id) }}" class="btn btn-sm btn-outline-primary">Students</a></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="text-center text-muted py-3">No upcoming slots.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold">Assigned Examinations</div>
+      <ul class="list-group list-group-flush">
+        {% for e in exams[:6] %}
+          <li class="list-group-item d-flex justify-content-between align-items-center small">
+            <span>{{ e.name }}<div class="text-muted">{{ e.course.code }} · {{ e.exam_type }}</div></span>
+            {{ status_badge(e.status) }}
+          </li>
+        {% else %}
+          <li class="list-group-item text-muted small">No examinations assigned yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
 {% endblock %}

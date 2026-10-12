@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}Slot #{{ slot.id }}{% endblock %}
+{% block content %}
+<a href="{{ url_for('admin.slots', exam_id=slot.exam_id) }}" class="small">&larr; All slots</a>
+<h1 class="h3 mb-1">Slot #{{ slot.id }} — {{ slot.exam.name }}</h1>
+<p class="text-muted">
+  {{ slot.exam.course.code }} · Examiner: {{ slot.examiner.user.name }} ({{ slot.examiner.display_id }})
+  · {{ slot.date.strftime('%d %b %Y') }}, {{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}
+  · {{ slot.capacity - slot.available_seats }}/{{ slot.capacity }} booked · {{ status_badge(slot.status) }}
+</p>
+
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>Booking ID</th><th>Roll No.</th><th>Student</th><th>Booked On</th><th>Status</th><th>Evaluation</th></tr>
+      </thead>
+      <tbody>
+      {% for b in bookings %}
+        <tr class="{{ 'text-muted' if b.status == 'Cancelled' }}">
+          <td>{{ b.id }}</td>
+          <td class="fw-semibold">{{ b.student.display_id }}</td>
+          <td>{{ b.student.user.name }}<div class="small text-muted">{{ b.student.user.email }}</div></td>
+          <td class="small">{{ b.booking_date.strftime('%d %b %Y %H:%M') }}</td>
+          <td>{{ status_badge(b.status) }}</td>
+          <td>
+            {% if b.evaluation %}<span class="badge text-bg-success">{{ b.evaluation.total_marks }}/{{ b.exam.max_marks }}</span>
+            {% elif b.status == "Booked" %}<span class="badge text-bg-warning">Pending</span>
+            {% else %}-{% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No bookings for this slot yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

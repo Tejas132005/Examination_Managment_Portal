@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}Assigned Examinations{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Assigned Examinations</h1>
+
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>Examination</th><th>Course</th><th>Slot Creation</th><th>Booking</th><th>My Slots</th><th>Booked</th><th>Status</th><th></th></tr>
+      </thead>
+      <tbody>
+      {% for e in exams %}
+        <tr>
+          <td class="fw-semibold">{{ e.name }}<div class="small text-muted">{{ e.exam_type }} · {{ e.duration_minutes }} min · {{ e.max_marks }} marks</div></td>
+          <td>{{ e.course.code }}</td>
+          <td class="small">
+            {{ e.slot_creation_start.strftime('%d %b') }} – {{ e.slot_creation_end.strftime('%d %b %Y') }}
+            {% if e.slot_creation_active() %}<span class="badge text-bg-info">Live</span>{% endif %}
+          </td>
+          <td class="small">
+            {{ e.booking_start.strftime('%d %b') }} – {{ e.booking_end.strftime('%d %b %Y') }}
+            {% if e.booking_active() %}<span class="badge text-bg-primary">Live</span>{% endif %}
+          </td>
+          <td>{{ slot_counts.get(e.id, 0) }}</td>
+          <td>{{ booked_counts.get(e.id, 0) }}</td>
+          <td>{{ status_badge(e.status) }}</td>
+          <td class="text-end text-nowrap">
+            <a href="{{ url_for('examiner.slots', exam_id=e.id, when='all') }}" class="btn btn-sm btn-outline-primary">Slots</a>
+            {% if e.slot_creation_active() %}
+              <a href="{{ url_for('examiner.slot_new', exam_id=e.id) }}" class="btn btn-sm btn-primary">+ Slot</a>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No examinations assigned to you yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

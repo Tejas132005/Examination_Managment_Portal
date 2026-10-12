@@ -2,19 +2,17 @@
 {% from "_macros.html" import status_badge, post_button, logout_button with context %}
 {% block title %}Admin Dashboard{% endblock %}
 {% block content %}
-
 <div class="d-flex justify-content-between align-items-center mb-4">
   <h1 class="h3 mb-0">Admin Dashboard</h1>
   {{ logout_button() }}
 </div>
 
-
 {% set cards = [
   ("Courses", stats.courses, url_for('admin.courses')),
-  ("Examinations", stats.exams, None),
+  ("Examinations", stats.exams, url_for('admin.exams')),
   ("Examiners", stats.examiners, url_for('admin.examiners')),
   ("Students", stats.students, url_for('admin.students')),
-  ("Exam Slots", stats.slots, None),
+  ("Exam Slots", stats.slots, url_for('admin.slots')),
   ("Bookings", stats.bookings, None),
   ("Active Bookings", stats.active_bookings, None),
   ("Pending Approvals", stats.pending_examiners, url_for('admin.examiners', status='Pending')),

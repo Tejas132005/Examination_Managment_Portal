@@ -4,4 +4,3 @@ Flask-Login
 Flask-WTF
 python-dotenv
 Werkzeug
-Flask-Mail

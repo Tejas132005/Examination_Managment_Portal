@@ -1,7 +1,7 @@
 {% set ep = request.endpoint or "" %}
 <li class="nav-item"><a class="nav-link {{ 'active' if ep == 'admin.dashboard' }}" href="{{ url_for('admin.dashboard') }}">Dashboard</a></li>
 <li class="nav-item"><a class="nav-link {{ 'active' if ep.startswith('admin.course') }}" href="{{ url_for('admin.courses') }}">Courses</a></li>
-<li class="nav-item"><a class="nav-link {{ 'active' if ep.startswith('admin.exam') or ep.startswith('admin.rubric') }}" href="{{ url_for('admin.exams') }}">Exams</a></li>
+<li class="nav-item"><a class="nav-link {{ 'active' if ep == 'admin.exams' or ep.startswith('admin.exam_') or ep.startswith('admin.rubric') }}" href="{{ url_for('admin.exams') }}">Exams</a></li>
+<li class="nav-item"><a class="nav-link {{ 'active' if ep.startswith('admin.slot') }}" href="{{ url_for('admin.slots') }}">Slots</a></li>
 <li class="nav-item"><a class="nav-link {{ 'active' if ep.startswith('admin.examiner') }}" href="{{ url_for('admin.examiners') }}">Examiners</a></li>
 <li class="nav-item"><a class="nav-link {{ 'active' if ep == 'admin.students' }}" href="{{ url_for('admin.students') }}">Students</a></li>
-

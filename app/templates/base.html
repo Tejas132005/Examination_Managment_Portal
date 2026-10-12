@@ -15,8 +15,12 @@
     <a class="navbar-brand fw-semibold" href="{{ url_for('auth.index') }}">EMP</a>
 
     <ul class="navbar-nav me-auto flex-wrap">
-      {% if current_user.is_authenticated and current_user.is_admin %}
-        {% include "admin/_nav.html" %}
+      {% if current_user.is_authenticated %}
+        {% if current_user.is_admin %}
+          {% include "admin/_nav.html" %}
+        {% elif current_user.is_examiner and current_user.examiner_profile and current_user.examiner_profile.is_approved %}
+          {% include "examiner/_nav.html" %}
+        {% endif %}
       {% endif %}
       {% block nav_links %}{% endblock %}
     </ul>
