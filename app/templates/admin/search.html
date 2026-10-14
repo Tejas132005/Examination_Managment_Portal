@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Search</h1>
+<form method="get" class="row g-2 mb-4">
+  <div class="col-md-10"><input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Name, email, roll number, course code, exam name, or ID (e.g. 12, EXM0003, BK15)" autofocus></div>
+  <div class="col-md-2"><button class="btn btn-primary w-100">Search</button></div>
+</form>
+
+{% if q %}
+  <p class="text-muted">{{ total }} result(s) for "<strong>{{ q }}</strong>" (max 10 per category)</p>
+
+  {% macro section(title, items, count) %}
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">{{ title }} <span class="badge text-bg-secondary">{{ count }}</span></div>
+      {{ caller() }}
+    </div>
+  {% endmacro %}
+
+  {% call section("Students", results.students, results.students|length) %}
+    <ul class="list-group list-group-flush">
+      {% for s in results.students %}
+        <li class="list-group-item small d-flex justify-content-between">
+          <span><strong>{{ s.display_id }}</strong> · {{ s.user.name }} · {{ s.user.email }}</span>
+          <a href="{{ url_for('admin.bookings', q=s.roll_number or s.user.email) }}">Bookings</a>
+        </li>
+      {% else %}<li class="list-group-item small text-muted">No students.</li>{% endfor %}
+    </ul>
+  {% endcall %}
+
+  {% call section("Examiners", results.examiners, results.examiners|length) %}
+    <ul class="list-group list-group-flush">
+      {% for p in results.examiners %}
+        <li class="list-group-item small d-flex justify-content-between align-items-center">
+          <span><strong>{{ p.display_id }}</strong> · {{ p.user.name }} · {{ p.department }} · {{ p.user.email }}</span>
+          <span>{{ status_badge(p.status) }} <a href="{{ url_for('admin.slots', examiner_id=p.id) }}" class="ms-2">Slots</a></span>
+        </li>
+      {% else %}<li class="list-group-item small text-muted">No examiners.</li>{% endfor %}
+    </ul>
+  {% endcall %}
+
+  {% call section("Examinations", results.exams, results.exams|length) %}
+    <ul class="list-group list-group-flush">
+      {% for e in results.exams %}
+        <li class="list-group-item small d-flex justify-content-between align-items-center">
+          <span><strong>#{{ e.id }}</strong> · <a href="{{ url_for('admin.exam_detail', exam_id=e.id) }}">{{ e.name }}</a> · {{ e.course.code }} · {{ e.exam_type }}</span>
+          <span>{{ status_badge(e.status) }}{% if e.is_deleted %} <span class="badge text-bg-dark">Archived</span>{% endif %}</span>
+        </li>
+      {% else %}<li class="list-group-item small text-muted">No examinations.</li>{% endfor %}
+    </ul>
+  {% endcall %}
+
+  {% call section("Courses", results.courses, results.courses|length) %}
+    <ul class="list-group list-group-flush">
+      {% for c in results.courses %}
+        <li class="list-group-item small d-flex justify-content-between align-items-center">
+          <span><strong>{{ c.code }}</strong> · {{ c.name }}</span>
+          <span>{{ status_badge(c.status) }} <a href="{{ url_for('admin.course_edit', course_id=c.id) }}" class="ms-2">Edit</a></span>
+        </li>
+      {% else %}<li class="list-group-item small text-muted">No courses.</li>{% endfor %}
+    </ul>
+  {% endcall %}
+
+  {% call section("Bookings", results.bookings, results.bookings|length) %}
+    <ul class="list-group list-group-flush">
+      {% for b in results.bookings %}
+        <li class="list-group-item small d-flex justify-content-between align-items-center">
+          <span><a href="{{ url_for('admin.booking_detail', booking_id=b.id) }}"><strong>#{{ b.id }}</strong></a> · {{ b.student.user.name }} ({{ b.student.display_id }}) · {{ b.exam.name }} · {{ b.slot.date.strftime('%d %b %Y') }}</span>
+          {{ status_badge(b.status) }}
+        </li>
+      {% else %}<li class="list-group-item small text-muted">No bookings.</li>{% endfor %}
+    </ul>
+  {% endcall %}
+{% endif %}
+{% endblock %}

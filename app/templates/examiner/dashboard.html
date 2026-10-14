@@ -14,7 +14,7 @@
   ("Assigned Examinations", stats.assigned, url_for('examiner.exams')),
   ("Slots Created", stats.slots, url_for('examiner.slots', when='all')),
   ("Students Booked", stats.booked, url_for('examiner.booked_students')),
-  ("Pending Evaluations", stats.pending, url_for('examiner.booked_students', status='Booked')),
+  ("Pending Evaluations", stats.pending, url_for('examiner.evaluations')),
 ] %}
 <div class="row g-3 mb-4">
   {% for label, value, link in cards %}

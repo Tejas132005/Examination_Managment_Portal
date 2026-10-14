@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Scorecard{% endblock %}
+{% block content %}
+<div class="mx-auto" style="max-width: 760px;">
+  <a href="{{ url_for('student.results') }}" class="small d-print-none">&larr; All results</a>
+  <div class="card shadow-sm mt-2">
+    <div class="card-body p-4">
+      <div class="d-flex justify-content-between align-items-start mb-3">
+        <div>
+          <h1 class="h4 mb-0">Examination Scorecard</h1>
+          <div class="text-muted small">Examination Management Portal · IIT Madras</div>
+        </div>
+        <div class="text-end">
+          <div class="fs-3 fw-semibold">{{ ev.total_marks }}/{{ b.exam.max_marks }}</div>
+          <div class="small text-muted">{{ (ev.total_marks / b.exam.max_marks * 100) | round(1) }}%</div>
+        </div>
+      </div>
+
+      <dl class="row small">
+        <dt class="col-4">Student</dt><dd class="col-8">{{ b.student.user.name }} ({{ b.student.display_id }})</dd>
+        <dt class="col-4">Course</dt><dd class="col-8">{{ b.exam.course.code }} — {{ b.exam.course.name }}</dd>
+        <dt class="col-4">Examination</dt><dd class="col-8">{{ b.exam.name }} ({{ b.exam.exam_type }})</dd>
+        <dt class="col-4">Exam Date</dt><dd class="col-8">{{ b.slot.date.strftime('%d %b %Y') }}, {{ b.slot.start_time.strftime('%H:%M') }}</dd>
+        <dt class="col-4">Examiner</dt><dd class="col-8">{{ ev.examiner.user.name }}</dd>
+        <dt class="col-4">Evaluated On</dt><dd class="col-8">{{ ev.evaluated_at.strftime('%d %b %Y') }}</dd>
+      </dl>
+
+      <table class="table table-bordered align-middle">
+        <thead class="table-light"><tr><th>Criterion</th><th class="text-end">Max</th><th class="text-end">Awarded</th></tr></thead>
+        <tbody>
+        {% for sc in ev.scores %}
+          <tr><td>{{ sc.rubric.criterion_name }}</td><td class="text-end">{{ sc.rubric.max_marks }}</td><td class="text-end">{{ sc.marks_awarded }}</td></tr>
+        {% endfor %}
+        </tbody>
+        <tfoot><tr class="fw-semibold"><td>Total</td><td class="text-end">{{ b.exam.max_marks }}</td><td class="text-end">{{ ev.total_marks }}</td></tr></tfoot>
+      </table>
+
+      <h2 class="h6">Examiner Remarks</h2>
+      <p class="mb-0">{{ ev.remarks or "No remarks." }}</p>
+    </div>
+  </div>
+  <p class="small text-muted mt-2 d-print-none">To download, use your browser's Print → Save as PDF.</p>
+</div>
+{% endblock %}

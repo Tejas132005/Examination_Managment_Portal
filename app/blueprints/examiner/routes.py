@@ -2,13 +2,14 @@ from datetime import date, datetime
 
 from flask import render_template, redirect, url_for, flash, request, abort
 from flask_login import current_user
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, and_
 
 from . import bp
-from .forms import SlotForm
+from .forms import SlotForm, build_evaluation_form
 from ...decorators import approved_examiner_required
 from ...extensions import db
-from ...models import Exam, ExamSlot, Booking, Evaluation, StudentProfile, User
+from ...models import (Exam, ExamSlot, Booking, BookingLog, Evaluation, EvaluationScore,
+                       StudentProfile, User, utcnow)
 
 PER_PAGE = 10
 
@@ -88,11 +89,36 @@ def _validate_slot(form, exam, slot=None):
     return ok
 
 
+def _slot_started_filter():
+    now = datetime.now()
+    return or_(ExamSlot.date < now.date(),
+               and_(ExamSlot.date == now.date(), ExamSlot.start_time <= now.time()))
+
+
 def _pending_evaluations_query():
+    """Own bookings whose slot has started and that are not evaluated yet."""
     return (Booking.query.join(Booking.slot).outerjoin(Booking.evaluation)
             .filter(ExamSlot.examiner_id == me().id,
                     Booking.status == "Booked",
-                    Evaluation.id.is_(None)))
+                    Evaluation.id.is_(None),
+                    _slot_started_filter()))
+
+
+def _eval_block_reason(b):
+    """None if this examiner may evaluate/edit this booking, else the reason."""
+    if b.slot.examiner_id != me().id:
+        return "Not your slot."
+    if b.status == "Cancelled":
+        return "Booking was cancelled."
+    if b.exam.is_deleted:
+        return "Examination is archived."
+    if datetime.combine(b.slot.date, b.slot.start_time) > datetime.now():
+        return "Slot has not started yet."
+    if not b.exam.rubrics:
+        return "No rubric defined for this examination."
+    if b.exam.results_published:
+        return "Results are published; evaluation is locked."
+    return None
 
 
 # ───────────────────────── Dashboard ─────────────────────────
@@ -257,11 +283,104 @@ def booked_students():
             .paginate(per_page=PER_PAGE, error_out=False))
     return render_template("examiner/booked_students.html", page=page, slot=None,
                            exam_id=exam_id, status=status, q=q,
-                           exams=_assigned_exams_query().order_by(Exam.name).all())
+                           exams=_assigned_exams_query().order_by(Exam.name).all(),
+                           eval_block=_eval_block_reason)
 
 
 @bp.route("/slots/<int:slot_id>/students")
 def slot_students(slot_id):
     slot = _own_slot(slot_id)
     bookings = sorted(slot.bookings, key=lambda b: (b.status == "Cancelled", b.student.user.name))
-    return render_template("examiner/booked_students.html", slot=slot, bookings=bookings)
+    return render_template("examiner/booked_students.html", slot=slot, bookings=bookings,
+                           eval_block=_eval_block_reason)
+
+# ───────────────────────── Evaluation ─────────────────────────
+@bp.route("/evaluations")
+def evaluations():
+    tab = request.args.get("tab", "pending")
+    exam_id = request.args.get("exam_id", type=int)
+
+    if tab == "done":
+        query = (Booking.query.join(Booking.slot).join(Booking.evaluation)
+                 .filter(ExamSlot.examiner_id == me().id, Booking.status != "Cancelled")
+                 .order_by(Evaluation.evaluated_at.desc()))
+    elif tab == "upcoming":
+        now = datetime.now()
+        query = (Booking.query.join(Booking.slot)
+                 .filter(ExamSlot.examiner_id == me().id, Booking.status == "Booked",
+                         or_(ExamSlot.date > now.date(),
+                             and_(ExamSlot.date == now.date(), ExamSlot.start_time > now.time())))
+                 .order_by(ExamSlot.date, ExamSlot.start_time))
+    else:
+        tab = "pending"
+        query = _pending_evaluations_query().order_by(ExamSlot.date, ExamSlot.start_time)
+
+    if exam_id:
+        query = query.filter(Booking.exam_id == exam_id)
+    page = query.paginate(per_page=PER_PAGE, error_out=False)
+    return render_template("examiner/evaluations.html", page=page, tab=tab, exam_id=exam_id,
+                           exams=_assigned_exams_query().order_by(Exam.name).all(),
+                           pending_count=_pending_evaluations_query().count(),
+                           eval_block=_eval_block_reason)
+
+
+@bp.route("/bookings/<int:booking_id>/evaluate", methods=["GET", "POST"])
+def evaluate(booking_id):
+    booking = db.get_or_404(Booking, booking_id)
+    if booking.slot.examiner_id != me().id:          # only students booked into own slots
+        abort(403)
+
+    exam = booking.exam
+    rubrics = sorted(exam.rubrics, key=lambda r: r.id)
+    evaluation = booking.evaluation
+    reason = _eval_block_reason(booking)
+
+    if reason and not evaluation:
+        flash(f"Cannot evaluate: {reason}", "warning")
+        return redirect(url_for("examiner.evaluations"))
+
+    form = build_evaluation_form(rubrics, evaluation)
+
+    if request.method == "POST":
+        if reason:                                   # read-only view for locked evaluations
+            flash(f"Cannot update: {reason}", "danger")
+            return redirect(url_for("examiner.evaluate", booking_id=booking.id))
+        if form.validate_on_submit():
+            is_new = evaluation is None
+            if is_new:
+                evaluation = Evaluation(booking_id=booking.id)
+                db.session.add(evaluation)
+
+            existing = {sc.rubric_id: sc for sc in evaluation.scores}
+            total = 0.0
+            for r in rubrics:
+                marks = float(form[f"r_{r.id}"].data)
+                total += marks
+                if r.id in existing:
+                    existing[r.id].marks_awarded = marks
+                else:
+                    evaluation.scores.append(EvaluationScore(rubric_id=r.id, marks_awarded=marks))
+
+            evaluation.examiner_id = me().id
+            evaluation.total_marks = round(total, 2)
+            evaluation.remarks = (form.remarks.data or "").strip() or None
+            evaluation.evaluated_at = utcnow()
+            booking.status = "Completed"
+
+            db.session.add(BookingLog(booking_id=booking.id, action="evaluated" if is_new else "re-evaluated",
+                                      performed_by=current_user.id,
+                                      note=f"{evaluation.total_marks}/{exam.max_marks}"))
+            db.session.flush()
+
+            # Slot is Completed once every non-cancelled booking is evaluated
+            slot = booking.slot
+            if not any(b.status == "Booked" for b in slot.bookings):
+                slot.status = "Completed"
+            db.session.commit()
+
+            flash(f"Evaluation saved for {booking.student.user.name}: "
+                  f"{evaluation.total_marks}/{exam.max_marks}.", "success")
+            return redirect(url_for("examiner.evaluations"))
+
+    return render_template("examiner/evaluate.html", booking=booking, exam=exam, rubrics=rubrics,
+                           form=form, evaluation=evaluation, locked=bool(reason), reason=reason)

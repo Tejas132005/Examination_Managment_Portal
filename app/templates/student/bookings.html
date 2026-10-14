@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, post_button with context %}
+{% block title %}My Schedule{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">My Examination Schedule</h1>
+  <a href="{{ url_for('student.history') }}" class="btn btn-outline-secondary btn-sm">Full History</a>
+</div>
+
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>Booking</th><th>Examination</th><th>Date</th><th>Time</th><th>Venue</th><th>Examiner</th><th>Status</th><th></th></tr>
+      </thead>
+      <tbody>
+      {% for b in bookings %}
+        <tr>
+          <td>#{{ b.id }}</td>
+          <td><a href="{{ url_for('student.exam_detail', exam_id=b.exam_id) }}">{{ b.exam.name }}</a><div class="small text-muted">{{ b.exam.course.code }}</div></td>
+          <td>{{ b.slot.date.strftime('%d %b %Y') }}{% if b.slot.date == today %} <span class="badge text-bg-danger">Today</span>{% endif %}</td>
+          <td>{{ b.slot.start_time.strftime('%H:%M') }}–{{ b.slot.end_time.strftime('%H:%M') }}</td>
+          <td class="small">{{ b.slot.venue or "-" }}</td>
+          <td>{{ b.slot.examiner.user.name }}</td>
+          <td>{{ status_badge(b.status) }}</td>
+          <td class="text-end">
+            {% if not reasons[b.id] %}
+              {{ post_button(url_for('student.cancel_booking', booking_id=b.id), "Cancel", "btn-outline-danger") }}
+            {% else %}
+              <span class="small text-muted" title="{{ reasons[b.id] }}">Locked</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="text-center text-muted py-4">
+          No active bookings. <a href="{{ url_for('student.exams', availability='open') }}">Browse examinations</a>
+        </td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

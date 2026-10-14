@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, post_button with context %}
+{% block title %}{{ exam.name }}{% endblock %}
+{% block content %}
+<a href="{{ url_for('student.exams') }}" class="small">&larr; All examinations</a>
+<h1 class="h3 mb-1">{{ exam.name }}</h1>
+<p class="text-muted">{{ exam.course.code }} — {{ exam.course.name }} · {{ exam.exam_type }} · {{ status_badge(exam.status) }}</p>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">Details</div>
+      <div class="card-body">
+        <dl class="row small mb-0">
+          <dt class="col-6">Duration</dt><dd class="col-6">{{ exam.duration_minutes }} min</dd>
+          <dt class="col-6">Maximum Marks</dt><dd class="col-6">{{ exam.max_marks }}</dd>
+          <dt class="col-6">Booking Opens</dt><dd class="col-6">{{ exam.booking_start.strftime('%d %b %Y') }}</dd>
+          <dt class="col-6">Booking Deadline</dt><dd class="col-6">{{ exam.booking_end.strftime('%d %b %Y') }}</dd>
+        </dl>
+        {% if exam.description %}<hr><p class="small mb-0">{{ exam.description }}</p>{% endif %}
+      </div>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="card-header bg-white fw-semibold">Evaluation Criteria</div>
+      <ul class="list-group list-group-flush">
+        {% for r in exam.rubrics %}
+          <li class="list-group-item small d-flex justify-content-between">
+            <span>{{ r.criterion_name }}</span><span class="text-muted">{{ r.max_marks }} marks</span>
+          </li>
+        {% else %}
+          <li class="list-group-item small text-muted">Not published yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    {% if my_booking %}
+      <div class="card shadow-sm border-primary mb-4">
+        <div class="card-header bg-white fw-semibold">Your Booking {{ status_badge(my_booking.status) }}</div>
+        <div class="card-body">
+          <p class="mb-2">
+            <strong>{{ my_booking.slot.date.strftime('%A, %d %b %Y') }}</strong>,
+            {{ my_booking.slot.start_time.strftime('%H:%M') }}–{{ my_booking.slot.end_time.strftime('%H:%M') }}
+            · Venue: {{ my_booking.slot.venue or "-" }}
+            · Examiner: {{ my_booking.slot.examiner.user.name }}
+          </p>
+          <p class="small text-muted mb-3">Booking ID #{{ my_booking.id }} · booked on {{ my_booking.booking_date.strftime('%d %b %Y %H:%M') }}</p>
+          {% if not cancel_reason %}
+            {{ post_button(url_for('student.cancel_booking', booking_id=my_booking.id), "Cancel Booking", "btn-outline-danger") }}
+            <span class="small text-muted ms-2">You can cancel until {{ exam.booking_end.strftime('%d %b %Y') }}.</span>
+          {% elif my_booking.status == "Booked" %}
+            <span class="small text-muted">Cancellation not allowed: {{ cancel_reason }}</span>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">Available Slots</div>
+      {% if my_booking %}
+        <p class="text-muted small p-3 mb-0">You already have a booking for this examination.</p>
+      {% elif not exam.booking_active() %}
+        <p class="text-muted small p-3 mb-0">
+          {% if exam.status in ("Closed", "Completed") %}Booking for this examination is closed.
+          {% else %}Booking opens on {{ exam.booking_start.strftime('%d %b %Y') }} once the admin opens it.{% endif %}
+        </p>
+      {% else %}
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead class="table-light"><tr><th>Date</th><th>Time</th><th>Examiner</th><th>Venue</th><th>Seats Left</th><th></th></tr></thead>
+            <tbody>
+            {% for s in slots %}
+              <tr>
+                <td>{{ s.date.strftime('%a, %d %b %Y') }}</td>
+                <td>{{ s.start_time.strftime('%H:%M') }}–{{ s.end_time.strftime('%H:%M') }}</td>
+                <td>{{ s.examiner.user.name }}</td>
+                <td class="small">{{ s.venue or "-" }}</td>
+                <td>{{ s.available_seats }}/{{ s.capacity }}</td>
+                <td class="text-end">{{ post_button(url_for('student.book_slot', slot_id=s.id), "Book", "btn-primary") }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="6" class="text-center text-muted py-4">No slots available right now.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if past %}
+    <div class="card shadow-sm">
+      <div class="card-header bg-white fw-semibold">Your Booking History for this Exam</div>
+      <ul class="list-group list-group-flush">
+        {% for b in past %}
+          <li class="list-group-item small d-flex justify-content-between">
+            <span>#{{ b.id }} · {{ b.slot.date.strftime('%d %b %Y') }} {{ b.slot.start_time.strftime('%H:%M') }}</span>
+            {{ status_badge(b.status) }}
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_field %}
+{% block title %}Reschedule Booking #{{ b.id }}{% endblock %}
+{% block content %}
+<div class="auth-card-wide mx-auto">
+  <a href="{{ url_for('admin.booking_detail', booking_id=b.id) }}" class="small">&larr; Booking #{{ b.id }}</a>
+  <div class="card shadow-sm mt-2">
+    <div class="card-body p-4">
+      <h1 class="h4 mb-1">Reschedule Booking #{{ b.id }}</h1>
+      <p class="text-muted small mb-4">
+        {{ b.student.user.name }} ({{ b.student.display_id }}) · {{ b.exam.name }}<br>
+        Current: slot #{{ b.slot_id }}, {{ b.slot.date.strftime('%d %b %Y') }} {{ b.slot.start_time.strftime('%H:%M') }} with {{ b.slot.examiner.user.name }}
+      </p>
+      {% if targets %}
+        <form method="post">
+          {{ form.hidden_tag() }}
+          <div class="mb-3">
+            {{ form.slot_id.label(class_="form-label") }}
+            {{ form.slot_id(class_="form-select" ~ (" is-invalid" if form.slot_id.errors else "")) }}
+            {% for e in form.slot_id.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+          </div>
+          {{ render_field(form.reason, rows=3, placeholder="e.g. Student medical emergency") }}
+          <p class="small text-muted">Admin rescheduling is allowed outside the booking window. Seats are adjusted on both slots.</p>
+          <div class="d-flex gap-2">
+            {{ form.submit(class_="btn btn-primary") }}
+            <a href="{{ url_for('admin.booking_detail', booking_id=b.id) }}" class="btn btn-outline-secondary">Cancel</a>
+          </div>
+        </form>
+      {% else %}
+        <div class="alert alert-warning mb-0">No other upcoming slots with free seats exist for this examination.
+          Ask an examiner to create one (reopen slot creation if needed).</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

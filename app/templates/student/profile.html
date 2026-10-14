@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_field %}
+{% block title %}My Profile{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">My Profile</h1>
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <div class="fw-semibold fs-5">{{ current_user.name }}</div>
+        <div class="text-muted small mb-3">{{ current_user.email }}</div>
+        <dl class="row small mb-0">
+          <dt class="col-6">Roll Number</dt><dd class="col-6">{{ current_user.student_profile.display_id }}</dd>
+          <dt class="col-6">Member Since</dt><dd class="col-6">{{ current_user.created_at.strftime('%d %b %Y') }}</dd>
+          <dt class="col-6">Total Bookings</dt><dd class="col-6">{{ stats.total }}</dd>
+          <dt class="col-6">Completed</dt><dd class="col-6">{{ stats.completed }}</dd>
+          <dt class="col-6">Cancelled</dt><dd class="col-6">{{ stats.cancelled }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">Edit Profile</div>
+      <div class="card-body">
+        <form method="post">
+          {{ pform.hidden_tag() }}
+          {{ render_field(pform.name) }}
+          <div class="mb-3">
+            <label class="form-label">Email</label>
+            <input class="form-control" value="{{ current_user.email }}" disabled>
+            <div class="form-text">Email and roll number can't be changed.</div>
+          </div>
+          {{ render_field(pform.phone) }}
+          {{ pform.submit(class_="btn btn-primary") }}
+        </form>
+      </div>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="card-header bg-white fw-semibold">Change Password</div>
+      <div class="card-body">
+        <form method="post">
+          {{ pwform.hidden_tag() }}
+          {{ render_field(pwform.current_password) }}
+          <div class="row">
+            <div class="col-md-6">{{ render_field(pwform.new_password) }}</div>
+            <div class="col-md-6">{{ render_field(pwform.confirm) }}</div>
+          </div>
+          {{ pwform.submit(class_="btn btn-outline-primary") }}
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

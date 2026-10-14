@@ -1,0 +1,7 @@
+{% set ep = request.endpoint or "" %}
+<li class="nav-item"><a class="nav-link {{ 'active' if ep == 'student.dashboard' }}" href="{{ url_for('student.dashboard') }}">Dashboard</a></li>
+<li class="nav-item"><a class="nav-link {{ 'active' if ep in ('student.exams', 'student.exam_detail') }}" href="{{ url_for('student.exams') }}">Examinations</a></li>
+<li class="nav-item"><a class="nav-link {{ 'active' if ep == 'student.bookings' }}" href="{{ url_for('student.bookings') }}">My Schedule</a></li>
+<li class="nav-item"><a class="nav-link {{ 'active' if ep == 'student.history' }}" href="{{ url_for('student.history') }}">History</a></li>
+<li class="nav-item"><a class="nav-link {{ 'active' if ep in ('student.results', 'student.scorecard') }}" href="{{ url_for('student.results') }}">Results</a></li>
+<li class="nav-item"><a class="nav-link {{ 'active' if ep == 'student.profile' }}" href="{{ url_for('student.profile') }}">Profile</a></li>

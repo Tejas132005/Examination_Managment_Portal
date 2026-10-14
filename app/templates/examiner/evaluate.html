@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}Evaluate {{ booking.student.user.name }}{% endblock %}
+{% block content %}
+<div class="mx-auto" style="max-width: 860px;">
+  <a href="{{ url_for('examiner.evaluations') }}" class="small">&larr; Evaluations</a>
+  <h1 class="h3 mb-1">{{ "Evaluation" if locked else ("Edit Evaluation" if evaluation else "Evaluate Student") }}</h1>
+  <p class="text-muted">
+    {{ booking.student.user.name }} ({{ booking.student.display_id }}) · {{ exam.name }} ({{ exam.course.code }})
+    · Slot #{{ booking.slot.id }}, {{ booking.slot.date.strftime('%d %b %Y') }} {{ booking.slot.start_time.strftime('%H:%M') }}
+    · {{ status_badge(booking.status) }}
+  </p>
+
+  {% if locked %}
+    <div class="alert alert-info">{{ reason }} Contact the admin to unpublish results if a correction is needed.</div>
+  {% elif evaluation %}
+    <div class="alert alert-secondary small">Last evaluated on {{ evaluation.evaluated_at.strftime('%d %b %Y %H:%M') }}. You can edit until results are published.</div>
+  {% endif %}
+
+  <div class="card shadow-sm">
+    <div class="card-body p-4">
+      <form method="post">
+        {{ form.hidden_tag() }}
+        <table class="table align-middle">
+          <thead class="table-light">
+            <tr><th>Criterion</th><th class="text-end">Max</th><th class="text-end">Weightage</th><th style="width: 180px;">Marks Awarded</th></tr>
+          </thead>
+          <tbody>
+          {% for r in rubrics %}
+            {% set f = form['r_' ~ r.id] %}
+            <tr>
+              <td>{{ r.criterion_name }}{% if r.description %}<div class="small text-muted">{{ r.description }}</div>{% endif %}</td>
+              <td class="text-end">{{ r.max_marks }}</td>
+              <td class="text-end">{{ r.weightage }}%</td>
+              <td>
+                {% if locked %}
+                  <span class="fw-semibold">{{ f.data if f.data is not none else "-" }}</span>
+                {% else %}
+                  {{ f(class_="form-control" ~ (" is-invalid" if f.errors else ""), required=true) }}
+                  {% for e in f.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr class="fw-semibold">
+              <td>Total</td><td class="text-end">{{ exam.max_marks }}</td><td></td>
+              <td>{{ evaluation.total_marks if evaluation else "Calculated on submit" }}</td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <div class="mb-3">
+          {{ form.remarks.label(class_="form-label") }}
+          {% if locked %}
+            <p class="border rounded p-2 bg-light mb-0">{{ form.remarks.data or "No remarks." }}</p>
+          {% else %}
+            {{ form.remarks(class_="form-control" ~ (" is-invalid" if form.remarks.errors else ""), rows=4,
+                            placeholder="Feedback visible to the student once results are published") }}
+            {% for e in form.remarks.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+          {% endif %}
+        </div>
+
+        {% if not locked %}
+          <div class="d-flex gap-2">
+            {{ form.submit(class_="btn btn-primary", value="Update Evaluation" if evaluation else "Submit Evaluation") }}
+            <a href="{{ url_for('examiner.evaluations') }}" class="btn btn-outline-secondary">Cancel</a>
+          </div>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

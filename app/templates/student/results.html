@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Results{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Published Results</h1>
+
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>Examination</th><th>Exam Date</th><th>Marks</th><th>%</th><th>Remarks</th><th></th></tr>
+      </thead>
+      <tbody>
+      {% for b in results %}
+        {% set pct = (b.evaluation.total_marks / b.exam.max_marks * 100) | round(1) %}
+        <tr>
+          <td>{{ b.exam.name }}<div class="small text-muted">{{ b.exam.course.code }} · {{ b.exam.exam_type }}</div></td>
+          <td class="small">{{ b.slot.date.strftime('%d %b %Y') }}</td>
+          <td class="fw-semibold">{{ b.evaluation.total_marks }}/{{ b.exam.max_marks }}</td>
+          <td>{{ pct }}%</td>
+          <td class="small text-truncate" style="max-width: 260px;">{{ b.evaluation.remarks or "-" }}</td>
+          <td class="text-end"><a href="{{ url_for('student.scorecard', booking_id=b.id) }}" class="btn btn-sm btn-outline-primary">Scorecard</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No results published yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

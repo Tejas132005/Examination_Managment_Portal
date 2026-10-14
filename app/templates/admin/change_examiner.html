@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_field %}
+{% block title %}Change Examiner · Slot #{{ slot.id }}{% endblock %}
+{% block content %}
+<div class="auth-card-wide mx-auto">
+  <a href="{{ url_for('admin.slot_detail', slot_id=slot.id) }}" class="small">&larr; Slot #{{ slot.id }}</a>
+  <div class="card shadow-sm mt-2">
+    <div class="card-body p-4">
+      <h1 class="h4 mb-1">Change Examiner</h1>
+      <p class="text-muted small mb-4">
+        Slot #{{ slot.id }} · {{ slot.exam.name }} · {{ slot.date.strftime('%d %b %Y') }}, {{ slot.start_time.strftime('%H:%M') }}–{{ slot.end_time.strftime('%H:%M') }}<br>
+        Current examiner: <strong>{{ slot.examiner.user.name }}</strong> ({{ slot.examiner.status }}) ·
+        {{ slot.capacity - slot.available_seats }} student(s) booked
+      </p>
+      {% if form.examiner_id.choices %}
+        <form method="post">
+          {{ form.hidden_tag() }}
+          <div class="mb-3">
+            {{ form.examiner_id.label(class_="form-label") }}
+            {{ form.examiner_id(class_="form-select" ~ (" is-invalid" if form.examiner_id.errors else "")) }}
+            {% for e in form.examiner_id.errors %}<div class="invalid-feedback">{{ e }}</div>{% endfor %}
+          </div>
+          {{ render_field(form.reason, rows=3, placeholder="e.g. Original examiner unavailable") }}
+          <p class="small text-muted">If the new examiner isn't assigned to this exam, they'll be assigned automatically. All booked students keep their slot.</p>
+          <div class="d-flex gap-2">
+            {{ form.submit(class_="btn btn-primary") }}
+            <a href="{{ url_for('admin.slot_detail', slot_id=slot.id) }}" class="btn btn-outline-secondary">Cancel</a>
+          </div>
+        </form>
+      {% else %}
+        <div class="alert alert-warning mb-0">No other approved examiners available.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

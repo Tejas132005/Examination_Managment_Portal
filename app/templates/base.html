@@ -20,6 +20,8 @@
           {% include "admin/_nav.html" %}
         {% elif current_user.is_examiner and current_user.examiner_profile and current_user.examiner_profile.is_approved %}
           {% include "examiner/_nav.html" %}
+        {% elif current_user.is_student %}
+          {% include "student/_nav.html" %}
         {% endif %}
       {% endif %}
       {% block nav_links %}{% endblock %}

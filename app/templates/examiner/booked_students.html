@@ -43,7 +43,7 @@
         <tr>
           <th>Roll No.</th><th>Student</th>
           {% if not slot %}<th>Exam</th><th>Slot</th>{% endif %}
-          <th>Booked On</th><th>Status</th><th>Evaluation</th>
+          <th>Booked On</th><th>Status</th><th>Evaluation</th><th></th>
         </tr>
       </thead>
       <tbody>
@@ -67,9 +67,21 @@
               <span class="badge text-bg-warning">Pending</span>
             {% else %}-{% endif %}
           </td>
+          <td class="text-end text-nowrap">
+            {% if b.status != "Cancelled" %}
+              {% set reason = eval_block(b) %}
+              {% if not reason %}
+                <a href="{{ url_for('examiner.evaluate', booking_id=b.id) }}" class="btn btn-sm {{ 'btn-outline-primary' if b.evaluation else 'btn-primary' }}">{{ "Edit" if b.evaluation else "Evaluate" }}</a>
+              {% elif b.evaluation %}
+                <a href="{{ url_for('examiner.evaluate', booking_id=b.id) }}" class="btn btn-sm btn-outline-secondary">View</a>
+              {% else %}
+                <span class="small text-muted" title="{{ reason }}">Not yet</span>
+              {% endif %}
+            {% endif %}
+          </td>
         </tr>
       {% else %}
-        <tr><td colspan="{{ 5 if slot else 7 }}" class="text-center text-muted py-4">No students found.</td></tr>
+        <tr><td colspan="{{ 6 if slot else 8 }}" class="text-center text-muted py-4">No students found.</td></tr>
       {% endfor %}
       </tbody>
     </table>

@@ -1,15 +1,17 @@
 import re
-from datetime import date
+from datetime import date, datetime
 
 from flask import render_template, redirect, url_for, flash, request, abort
-from sqlalchemy import or_, case
+from flask_login import current_user
+from sqlalchemy import or_, case, update
 
 from . import bp
-from .forms import CourseForm, ExaminerCreateForm, ExamForm, RubricForm
+from .forms import (CourseForm, ExaminerCreateForm, ExamForm, RubricForm,
+                    RescheduleForm, ChangeExaminerForm)
 from ...decorators import role_required
 from ...extensions import db
 from ...models import (User, ExaminerProfile, StudentProfile, Course, Exam, Rubric,
-                       ExamSlot, Booking, Evaluation, utcnow)
+                       ExamSlot, Booking, BookingLog, Evaluation, utcnow)
 
 PER_PAGE = 10
 
@@ -191,7 +193,7 @@ def examiner_deactivate(pid):
     ).count()
     flash(f"{profile.user.name} deactivated.", "info")
     if upcoming:
-        flash(f"This examiner has {upcoming} upcoming slot(s). Reassign them to another examiner.", "warning")
+        flash(f"This examiner has {upcoming} upcoming slot(s). Reassign them from Slots → filter by examiner → Change Examiner.", "warning")
     return _back("admin.examiners")
 
 
@@ -560,3 +562,219 @@ def slot_detail(slot_id):
     slot = db.get_or_404(ExamSlot, slot_id)
     bookings = sorted(slot.bookings, key=lambda b: (b.status == "Cancelled", b.student.user.name))
     return render_template("admin/slot_detail.html", slot=slot, bookings=bookings)
+
+
+# ───────────────────────── Bookings ─────────────────────────
+def _slot_started(slot):
+    return datetime.combine(slot.date, slot.start_time) <= datetime.now()
+
+
+def _parse_id(q, prefix):
+    m = re.fullmatch(rf"(?:{prefix})?#?0*(\d+)", q.strip(), re.IGNORECASE)
+    return int(m.group(1)) if m else None
+
+
+def _booking_search_query(q):
+    like = f"%{q}%"
+    conds = [User.name.ilike(like), User.email.ilike(like),
+             StudentProfile.roll_number.ilike(like), Exam.name.ilike(like)]
+    bid = _parse_id(q, "BK")
+    if bid:
+        conds.append(Booking.id == bid)
+    return (Booking.query.join(Booking.student).join(StudentProfile.user).join(Booking.exam)
+            .filter(or_(*conds)))
+
+
+@bp.route("/bookings")
+def bookings():
+    q = request.args.get("q", "").strip()
+    exam_id = request.args.get("exam_id", type=int)
+    examiner_id = request.args.get("examiner_id", type=int)
+    status = request.args.get("status", "")
+
+    query = _booking_search_query(q) if q else Booking.query.join(Booking.exam)
+    query = query.join(Booking.slot)
+    if exam_id:
+        query = query.filter(Booking.exam_id == exam_id)
+    if examiner_id:
+        query = query.filter(ExamSlot.examiner_id == examiner_id)
+    if status in Booking.STATUSES:
+        query = query.filter(Booking.status == status)
+
+    page = query.order_by(Booking.booking_date.desc()).paginate(per_page=PER_PAGE, error_out=False)
+    return render_template("admin/bookings.html", page=page, q=q, exam_id=exam_id,
+                           examiner_id=examiner_id, status=status, statuses=Booking.STATUSES,
+                           exams=Exam.query.order_by(Exam.name).all(),
+                           examiners=ExaminerProfile.query.join(ExaminerProfile.user).order_by(User.name).all(),
+                           reschedule_block=_reschedule_block_reason)
+
+
+@bp.route("/bookings/<int:booking_id>")
+def booking_detail(booking_id):
+    booking = db.get_or_404(Booking, booking_id)
+    users = {u.id: u for u in User.query.filter(User.id.in_({l.performed_by for l in booking.logs if l.performed_by})).all()}
+    slots = {s.id: s for s in ExamSlot.query.filter(ExamSlot.id.in_(
+        {l.from_slot_id for l in booking.logs} | {l.to_slot_id for l in booking.logs})).all()}
+    return render_template("admin/booking_detail.html", b=booking, users=users, slots=slots,
+                           reschedule_reason=_reschedule_block_reason(booking))
+
+
+def _reschedule_block_reason(b):
+    if b.status != "Booked":
+        return f"Booking is {b.status}."
+    if b.evaluation:
+        return "Student has already been evaluated."
+    if b.exam.is_deleted:
+        return "Examination is archived."
+    return None
+
+
+def _reschedule_targets(b):
+    slots = (ExamSlot.query.filter(ExamSlot.exam_id == b.exam_id,
+                                   ExamSlot.id != b.slot_id,
+                                   ExamSlot.status == "Available",
+                                   ExamSlot.available_seats > 0,
+                                   ExamSlot.date >= date.today())
+             .order_by(ExamSlot.date, ExamSlot.start_time).all())
+    return [s for s in slots if not _slot_started(s)]
+
+
+@bp.route("/bookings/<int:booking_id>/reschedule", methods=["GET", "POST"])
+def booking_reschedule(booking_id):
+    booking = db.get_or_404(Booking, booking_id)
+    reason = _reschedule_block_reason(booking)
+    if reason:
+        flash(f"Cannot reschedule: {reason}", "danger")
+        return redirect(url_for("admin.booking_detail", booking_id=booking.id))
+
+    targets = _reschedule_targets(booking)
+    form = RescheduleForm()
+    form.slot_id.choices = [
+        (s.id, f"#{s.id} · {s.date:%a %d %b %Y} {s.start_time:%H:%M}–{s.end_time:%H:%M} · "
+               f"{s.examiner.user.name} · {s.available_seats} seat(s) left")
+        for s in targets
+    ]
+
+    if form.validate_on_submit():
+        old_slot, new_slot = booking.slot, db.session.get(ExamSlot, form.slot_id.data)
+        result = db.session.execute(
+            update(ExamSlot)
+            .where(ExamSlot.id == new_slot.id, ExamSlot.status == "Available", ExamSlot.available_seats > 0)
+            .values(available_seats=ExamSlot.available_seats - 1)
+            .execution_options(synchronize_session=False)
+        )
+        if result.rowcount != 1:
+            db.session.rollback()
+            flash("That slot just became full. Pick another.", "danger")
+            return redirect(url_for("admin.booking_reschedule", booking_id=booking.id))
+
+        db.session.refresh(new_slot)
+        new_slot.refresh_status()
+        old_slot.available_seats = min(old_slot.capacity, old_slot.available_seats + 1)
+        old_slot.refresh_status()
+        booking.slot_id = new_slot.id
+        db.session.add(BookingLog(booking_id=booking.id, action="rescheduled",
+                                  from_slot_id=old_slot.id, to_slot_id=new_slot.id,
+                                  performed_by=current_user.id, note=form.reason.data.strip()))
+        db.session.commit()
+        flash(f"Booking #{booking.id} moved to slot #{new_slot.id} "
+              f"({new_slot.date:%d %b %Y} {new_slot.start_time:%H:%M}).", "success")
+        return redirect(url_for("admin.booking_detail", booking_id=booking.id))
+
+    return render_template("admin/reschedule.html", b=booking, form=form, targets=targets)
+
+
+# ───────────────────────── Change examiner ─────────────────────────
+def _change_examiner_block_reason(slot):
+    if slot.status not in ("Available", "Full"):
+        return f"Slot is {slot.status}."
+    if slot.exam.is_deleted:
+        return "Examination is archived."
+    if any(b.evaluation for b in slot.bookings):
+        return "Some students in this slot are already evaluated."
+    return None
+
+
+@bp.route("/slots/<int:slot_id>/change-examiner", methods=["GET", "POST"])
+def slot_change_examiner(slot_id):
+    slot = db.get_or_404(ExamSlot, slot_id)
+    reason = _change_examiner_block_reason(slot)
+    if reason:
+        flash(f"Cannot change examiner: {reason}", "danger")
+        return redirect(url_for("admin.slot_detail", slot_id=slot.id))
+
+    candidates = (ExaminerProfile.query.join(ExaminerProfile.user)
+                  .filter(ExaminerProfile.status == "Approved", ExaminerProfile.id != slot.examiner_id)
+                  .order_by(User.name).all())
+    assigned_ids = {p.id for p in slot.exam.examiners}
+    form = ChangeExaminerForm()
+    form.examiner_id.choices = [
+        (p.id, f"{p.user.name} · {p.department} ({p.display_id})" + ("" if p.id in assigned_ids else " — not yet assigned"))
+        for p in candidates
+    ]
+
+    if form.validate_on_submit():
+        new = db.session.get(ExaminerProfile, form.examiner_id.data)
+        clash = ExamSlot.query.filter(
+            ExamSlot.examiner_id == new.id, ExamSlot.date == slot.date,
+            ExamSlot.status != "Cancelled",
+            ExamSlot.start_time < slot.end_time, ExamSlot.end_time > slot.start_time,
+        ).first()
+        if clash:
+            form.examiner_id.errors.append(
+                f"{new.user.name} already has slot #{clash.id} at "
+                f"{clash.start_time:%H:%M}–{clash.end_time:%H:%M} on this date.")
+        else:
+            old = slot.examiner
+            if new not in slot.exam.examiners:
+                slot.exam.examiners.append(new)      # new examiner gets the exam on their dashboard
+            slot.examiner_id = new.id
+            note = f"{old.user.name} → {new.user.name}: {form.reason.data.strip()}"
+            for b in slot.bookings:
+                if b.status != "Cancelled":
+                    db.session.add(BookingLog(booking_id=b.id, action="examiner_changed",
+                                              from_slot_id=slot.id, to_slot_id=slot.id,
+                                              performed_by=current_user.id, note=note[:255]))
+            db.session.commit()
+            flash(f"Slot #{slot.id} examiner changed to {new.user.name}.", "success")
+            return redirect(url_for("admin.slot_detail", slot_id=slot.id))
+
+    return render_template("admin/change_examiner.html", slot=slot, form=form)
+
+
+# ───────────────────────── Global search ─────────────────────────
+@bp.route("/search")
+def search():
+    q = request.args.get("q", "").strip()
+    results = {"students": [], "examiners": [], "exams": [], "courses": [], "bookings": []}
+    if len(q) >= 1:
+        like = f"%{q}%"
+        num = _parse_id(q, "")
+
+        sconds = [User.name.ilike(like), User.email.ilike(like), StudentProfile.roll_number.ilike(like)]
+        if num:
+            sconds.append(StudentProfile.id == num)
+        results["students"] = (StudentProfile.query.join(StudentProfile.user)
+                               .filter(or_(*sconds)).order_by(User.name).limit(10).all())
+
+        econds = [User.name.ilike(like), User.email.ilike(like), ExaminerProfile.department.ilike(like)]
+        exm = _parse_id(q, "EXM")
+        if exm:
+            econds.append(ExaminerProfile.id == exm)
+        results["examiners"] = (ExaminerProfile.query.join(ExaminerProfile.user)
+                                .filter(or_(*econds)).order_by(User.name).limit(10).all())
+
+        xconds = [Exam.name.ilike(like), Course.code.ilike(like), Course.name.ilike(like)]
+        if num:
+            xconds.append(Exam.id == num)
+        results["exams"] = Exam.query.join(Exam.course).filter(or_(*xconds)).order_by(Exam.name).limit(10).all()
+
+        cconds = [Course.code.ilike(like), Course.name.ilike(like)]
+        if num:
+            cconds.append(Course.id == num)
+        results["courses"] = Course.query.filter(or_(*cconds)).order_by(Course.code).limit(10).all()
+
+        results["bookings"] = (_booking_search_query(q).order_by(Booking.booking_date.desc()).limit(10).all())
+
+    total = sum(len(v) for v in results.values())
+    return render_template("admin/search.html", q=q, results=results, total=total)

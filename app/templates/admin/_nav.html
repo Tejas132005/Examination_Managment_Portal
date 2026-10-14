@@ -3,5 +3,11 @@
 <li class="nav-item"><a class="nav-link {{ 'active' if ep.startswith('admin.course') }}" href="{{ url_for('admin.courses') }}">Courses</a></li>
 <li class="nav-item"><a class="nav-link {{ 'active' if ep == 'admin.exams' or ep.startswith('admin.exam_') or ep.startswith('admin.rubric') }}" href="{{ url_for('admin.exams') }}">Exams</a></li>
 <li class="nav-item"><a class="nav-link {{ 'active' if ep.startswith('admin.slot') }}" href="{{ url_for('admin.slots') }}">Slots</a></li>
+<li class="nav-item"><a class="nav-link {{ 'active' if ep.startswith('admin.booking') }}" href="{{ url_for('admin.bookings') }}">Bookings</a></li>
 <li class="nav-item"><a class="nav-link {{ 'active' if ep.startswith('admin.examiner') }}" href="{{ url_for('admin.examiners') }}">Examiners</a></li>
 <li class="nav-item"><a class="nav-link {{ 'active' if ep == 'admin.students' }}" href="{{ url_for('admin.students') }}">Students</a></li>
+<li class="nav-item ms-lg-2">
+  <form method="get" action="{{ url_for('admin.search') }}" class="d-flex my-1">
+    <input type="search" name="q" class="form-control form-control-sm" placeholder="Search…" value="{{ request.args.get('q', '') if ep == 'admin.search' else '' }}" style="width: 160px;">
+  </form>
+</li>

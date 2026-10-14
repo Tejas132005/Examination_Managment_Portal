@@ -8,14 +8,14 @@
 </div>
 
 {% set cards = [
-  ("Courses", stats.courses, url_for('admin.courses')),
-  ("Examinations", stats.exams, url_for('admin.exams')),
-  ("Examiners", stats.examiners, url_for('admin.examiners')),
-  ("Students", stats.students, url_for('admin.students')),
-  ("Exam Slots", stats.slots, url_for('admin.slots')),
-  ("Bookings", stats.bookings, None),
-  ("Active Bookings", stats.active_bookings, None),
-  ("Pending Approvals", stats.pending_examiners, url_for('admin.examiners', status='Pending')),
+("Courses", stats.courses, url_for('admin.courses')),
+("Examinations", stats.exams, url_for('admin.exams')),
+("Examiners", stats.examiners, url_for('admin.examiners')),
+("Students", stats.students, url_for('admin.students')),
+("Exam Slots", stats.slots, url_for('admin.slots')),
+("Bookings", stats.bookings, url_for('admin.bookings')),
+("Active Bookings", stats.active_bookings, url_for('admin.bookings', status='Booked')),
+("Pending Approvals", stats.pending_examiners, url_for('admin.examiners', status='Pending')),
 ] %}
 <div class="row g-3 mb-4">
   {% for label, value, link in cards %}
@@ -38,19 +38,27 @@
       <div class="card-body p-0">
         {% if pending %}
         <table class="table table-sm align-middle mb-0">
-          <thead><tr><th>Name</th><th>Department</th><th></th></tr></thead>
-          <tbody>
-          {% for p in pending %}
+          <thead>
             <tr>
-              <td>{{ p.user.name }}<div class="small text-muted">{{ p.user.email }}</div></td>
-              <td>{{ p.department }}</td>
-              <td class="text-end">{{ post_button(url_for('admin.examiner_approve', pid=p.id), "Approve", "btn-success") }}</td>
+              <th>Name</th>
+              <th>Department</th>
+              <th></th>
             </tr>
-          {% endfor %}
+          </thead>
+          <tbody>
+            {% for p in pending %}
+            <tr>
+              <td>{{ p.user.name }}<div class="small text-muted">{{ p.user.email }}</div>
+              </td>
+              <td>{{ p.department }}</td>
+              <td class="text-end">{{ post_button(url_for('admin.examiner_approve', pid=p.id), "Approve", "btn-success")
+                }}</td>
+            </tr>
+            {% endfor %}
           </tbody>
         </table>
         {% else %}
-          <p class="text-muted p-3 mb-0">No pending requests.</p>
+        <p class="text-muted p-3 mb-0">No pending requests.</p>
         {% endif %}
       </div>
     </div>
@@ -62,20 +70,27 @@
       <div class="card-body p-0">
         {% if recent_bookings %}
         <table class="table table-sm align-middle mb-0">
-          <thead><tr><th>Student</th><th>Exam</th><th>Slot</th><th>Status</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Exam</th>
+              <th>Slot</th>
+              <th>Status</th>
+            </tr>
+          </thead>
           <tbody>
-          {% for b in recent_bookings %}
+            {% for b in recent_bookings %}
             <tr>
               <td>{{ b.student.user.name }}</td>
               <td>{{ b.exam.name }}</td>
               <td>{{ b.slot.date.strftime('%d %b %Y') }}</td>
               <td>{{ status_badge(b.status) }}</td>
             </tr>
-          {% endfor %}
+            {% endfor %}
           </tbody>
         </table>
         {% else %}
-          <p class="text-muted p-3 mb-0">No bookings yet.</p>
+        <p class="text-muted p-3 mb-0">No bookings yet.</p>
         {% endif %}
       </div>
     </div>

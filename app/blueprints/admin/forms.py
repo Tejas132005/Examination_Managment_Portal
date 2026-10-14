@@ -96,3 +96,14 @@ class RubricForm(FlaskForm):
     max_marks = FloatField("Maximum Marks", validators=[InputRequired(), NumberRange(min=0.5, max=1000)])
     description = TextAreaField("Description", validators=[Optional(), Length(max=1000)])
     submit = SubmitField("Save Criterion")
+
+class RescheduleForm(FlaskForm):
+    slot_id = SelectField("New Slot", coerce=int, validators=[InputRequired()])
+    reason = TextAreaField("Reason", validators=[DataRequired(), Length(3, 255)])
+    submit = SubmitField("Reschedule Booking")
+
+
+class ChangeExaminerForm(FlaskForm):
+    examiner_id = SelectField("New Examiner", coerce=int, validators=[InputRequired()])
+    reason = TextAreaField("Reason", validators=[DataRequired(), Length(3, 255)])
+    submit = SubmitField("Change Examiner")
